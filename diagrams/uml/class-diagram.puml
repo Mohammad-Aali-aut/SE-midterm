@@ -1,0 +1,223 @@
+@startuml class-diagram
+set namespaceSeparator none
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam interface {
+  BackgroundColor #F0FDF4
+  BorderColor #15803D
+  HeaderBackgroundColor #DCFCE7
+}
+
+title Final Code — UML Class Diagram
+
+package "com.todo.config" #F8FAFC {
+  class Main {
+    + {static} main(args: String[]): void
+  }
+  class AppConfig {
+    + {static} createDefaultApp(): MainMenuCli
+    + {static} createApp(in, out, dateProvider): MainMenuCli
+  }
+}
+
+package "com.todo.cli (Presentation Layer)" #EFF6FF {
+  interface InputReader {
+    + readLine(prompt: String): String
+  }
+  interface OutputWriter {
+    + println(message: String): void
+    + println(): void
+  }
+  class ConsoleIO
+  class MainMenuCli {
+    + start(): void
+  }
+  class AuthCli {
+    + handleRegister(): void
+    + handleLogin(): void
+    + handleLogout(): void
+  }
+  class TaskListCli {
+    + handleCreateList(): void
+    + handleViewLists(): void
+    + handleDeleteList(): void
+  }
+  class TaskCli {
+    + handleAddTask(): void
+    + handleViewTasksOfList(): void
+    + handleEditTask(): void
+    + handleChangeTaskStatus(): void
+    + handleDeleteTask(): void
+    + handleViewOverdueTasks(): void
+  }
+}
+
+package "com.todo.service (Application Layer)" #FEFCE8 {
+  interface PasswordHasher {
+    + hash(rawPassword: String): PasswordHash
+    + matches(raw: String, hash: PasswordHash): boolean
+  }
+  class Sha256PasswordHasher
+  interface DateProvider {
+    + today(): LocalDate
+  }
+  class SystemDateProvider
+  interface SessionReader {
+    + isAuthenticated(): boolean
+    + getCurrentUserId(): Optional<Long>
+    + requireCurrentUserId(): long
+  }
+  interface SessionWriter {
+    + login(userId: long): void
+    + logout(): void
+  }
+  class InMemorySessionManager
+  class AuthService {
+    + register(username, password): User
+    + login(username, password): User
+    + logout(): void
+    + isLoggedIn(): boolean
+    + getCurrentUser(): Optional<User>
+  }
+  class TaskListService {
+    + createList(name): TaskList
+    + getUserLists(): List<TaskListSummary>
+    + deleteList(listId): void
+  }
+  class TaskService {
+    + addTask(listId, title, priority, due): Task
+    + getTasksOfList(listId): List<Task>
+    + getOwnedTask(taskId): Task
+    + editTask(taskId, title, priority, action, due): Task
+    + changeTaskStatus(taskId, status): Task
+    + deleteTask(taskId): void
+    + getOverdueTasks(): List<OverdueTaskItem>
+  }
+}
+
+package "com.todo.model (Domain Layer)" #F0FDF4 {
+  class User {
+    - id: long
+    - username: Username
+    - passwordHash: PasswordHash
+  }
+  class TaskList {
+    - id: long
+    - ownerId: long
+    - name: ListName
+    + isOwnedBy(userId: long): boolean
+  }
+  class Task {
+    - id: long
+    - listId: long
+    - title: TaskTitle
+    - priority: Priority
+    - dueDate: DueDate
+    - status: TaskStatus
+    + isOverdue(today: LocalDate): boolean
+    + edit(title, priority, dueDate, today): void
+    + changeStatus(newStatus: TaskStatus): void
+  }
+  class "Value Objects:\nUsername, PasswordHash,\nListName, TaskTitle, DueDate" as VOs <<value object>>
+  enum "Priority\n(LOW, MEDIUM, HIGH)" as Priority
+  enum "TaskStatus\n(PENDING, DONE)" as TaskStatus
+}
+
+package "com.todo.repository (Data Access Layer)" #FDF2F8 {
+  interface UserRepository {
+    + nextId(): long
+    + save(user: User): User
+    + findById(id: long): Optional<User>
+    + findByUsername(u: Username): Optional<User>
+    + existsByUsername(u: Username): boolean
+  }
+  interface TaskListRepository {
+    + nextId(): long
+    + save(list: TaskList): TaskList
+    + findById(id: long): Optional<TaskList>
+    + findByOwnerId(ownerId: long): List<TaskList>
+    + existsByOwnerIdAndName(ownerId, name): boolean
+    + deleteById(id: long): boolean
+  }
+  interface TaskRepository {
+    + nextId(): long
+    + save(task: Task): Task
+    + findById(id: long): Optional<Task>
+    + findByListId(listId: long): List<Task>
+    + findByListIds(listIds: Set<Long>): List<Task>
+    + countByListId(listId: long): int
+    + countByListIdAndStatus(listId, status): int
+    + deleteById(id: long): boolean
+  }
+  class InMemoryUserRepository
+  class InMemoryTaskListRepository
+  class InMemoryTaskRepository
+}
+
+' Wiring
+Main ..> AppConfig
+AppConfig ..> MainMenuCli
+
+' Presentation relationships
+ConsoleIO ..|> InputReader
+ConsoleIO ..|> OutputWriter
+MainMenuCli --> AuthService
+MainMenuCli --> AuthCli
+MainMenuCli --> TaskListCli
+MainMenuCli --> TaskCli
+AuthCli --> AuthService
+AuthCli --> InputReader
+AuthCli --> OutputWriter
+TaskListCli --> TaskListService
+TaskListCli --> InputReader
+TaskListCli --> OutputWriter
+TaskCli --> TaskService
+TaskCli --> InputReader
+TaskCli --> OutputWriter
+
+' Service implementations & DI dependencies
+Sha256PasswordHasher ..|> PasswordHasher
+SystemDateProvider ..|> DateProvider
+InMemorySessionManager ..|> SessionReader
+InMemorySessionManager ..|> SessionWriter
+
+AuthService --> UserRepository
+AuthService --> PasswordHasher
+AuthService --> SessionReader
+AuthService --> SessionWriter
+
+TaskListService --> TaskListRepository
+TaskListService --> TaskRepository
+TaskListService --> SessionReader
+
+TaskService --> TaskListRepository
+TaskService --> TaskRepository
+TaskService --> SessionReader
+TaskService --> DateProvider
+
+' Repository implementations
+InMemoryUserRepository ..|> UserRepository
+InMemoryTaskListRepository ..|> TaskListRepository
+InMemoryTaskRepository ..|> TaskRepository
+
+' Domain associations
+User "1" -- "0..*" TaskList : owns
+TaskList "1" *-- "0..*" Task : contains
+User ..> VOs
+TaskList ..> VOs
+Task ..> VOs
+Task --> Priority
+Task --> TaskStatus
+
+@enduml
