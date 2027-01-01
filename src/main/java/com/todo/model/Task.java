@@ -1,37 +1,33 @@
 package com.todo.model;
 
+import com.todo.exception.BusinessRuleException;
+import com.todo.exception.ValidationException;
+
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 public class Task {
     private final long id;
     private final long listId;
-    private String title;
+    private TaskTitle title;
     private Priority priority;
-    private LocalDate dueDate;
+    private DueDate dueDate;
     private TaskStatus status;
 
-    public Task(long id, long listId, String title, Priority priority, LocalDate dueDate) {
+    public Task(long id, long listId, TaskTitle title, Priority priority, DueDate dueDate) {
+        if (title == null) {
+            throw new ValidationException("عنوان کار الزامی است.");
+        }
+        if (priority == null) {
+            throw new ValidationException("اولویت الزامی است.");
+        }
         this.id = id;
         this.listId = listId;
-        this.title = validateTitle(title);
-        if (priority == null) {
-            throw new IllegalArgumentException("اولویت الزامی است.");
-        }
+        this.title = title;
         this.priority = priority;
         this.dueDate = dueDate;
         this.status = TaskStatus.PENDING;
-    }
-
-    public static String validateTitle(String rawTitle) {
-        if (rawTitle == null) {
-            throw new IllegalArgumentException("عنوان کار الزامی است.");
-        }
-        String trimmed = rawTitle.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 80) {
-            throw new IllegalArgumentException("عنوان کار باید بین ۱ تا ۸۰ نویسه باشد.");
-        }
-        return trimmed;
     }
 
     public long getId() {
@@ -42,7 +38,7 @@ public class Task {
         return listId;
     }
 
-    public String getTitle() {
+    public TaskTitle getTitle() {
         return title;
     }
 
@@ -50,8 +46,8 @@ public class Task {
         return priority;
     }
 
-    public LocalDate getDueDate() {
-        return dueDate;
+    public Optional<DueDate> getDueDate() {
+        return Optional.ofNullable(dueDate);
     }
 
     public TaskStatus getStatus() {
@@ -70,25 +66,31 @@ public class Task {
         return status == TaskStatus.PENDING && dueDate != null && dueDate.isBefore(today);
     }
 
-    public void updateFields(String newTitle, Priority newPriority, LocalDate newDueDate) {
+    public void edit(TaskTitle newTitle, Priority newPriority, DueDate newDueDate, LocalDate today) {
         if (status != TaskStatus.PENDING) {
-            throw new IllegalStateException("فقط کارهای انجام‌نشده قابل ویرایش هستند.");
+            throw new BusinessRuleException("فقط کارهای انجام‌نشده قابل ویرایش هستند.");
         }
-        String validTitle = validateTitle(newTitle);
+        if (newTitle == null) {
+            throw new ValidationException("عنوان کار الزامی است.");
+        }
         if (newPriority == null) {
-            throw new IllegalArgumentException("اولویت الزامی است.");
+            throw new ValidationException("اولویت الزامی است.");
         }
-        this.title = validTitle;
+        if (newDueDate != null && !Objects.equals(newDueDate, this.dueDate) && newDueDate.isBefore(today)) {
+            throw new ValidationException("مهلت باید از امروز (" + today + ") به بعد باشد.");
+        }
+        // all validations passed -> mutate atomically
+        this.title = newTitle;
         this.priority = newPriority;
         this.dueDate = newDueDate;
     }
 
     public void changeStatus(TaskStatus newStatus) {
         if (newStatus == null) {
-            throw new IllegalArgumentException("وضعیت جدید نامعتبر است.");
+            throw new ValidationException("وضعیت جدید نامعتبر است.");
         }
         if (this.status == newStatus) {
-            throw new IllegalStateException("وضعیت کار همین اکنون «" + this.status.getPersianLabel() + "» است.");
+            throw new BusinessRuleException("وضعیت کار همین اکنون «" + this.status.getPersianLabel() + "» است.");
         }
         this.status = newStatus;
     }

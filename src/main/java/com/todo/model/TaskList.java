@@ -1,23 +1,21 @@
 package com.todo.model;
 
+import com.todo.exception.ValidationException;
+
 import java.util.Objects;
 
 public class TaskList {
     private final long id;
     private final long ownerId;
-    private final String name;
+    private final ListName name;
 
-    public TaskList(long id, long ownerId, String name) {
+    public TaskList(long id, long ownerId, ListName name) {
         if (name == null) {
-            throw new IllegalArgumentException("نام فهرست الزامی است.");
-        }
-        String trimmed = name.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 40) {
-            throw new IllegalArgumentException("نام فهرست باید بین ۱ تا ۴۰ نویسه باشد.");
+            throw new ValidationException("نام فهرست الزامی است.");
         }
         this.id = id;
         this.ownerId = ownerId;
-        this.name = trimmed;
+        this.name = name;
     }
 
     public long getId() {
@@ -28,7 +26,7 @@ public class TaskList {
         return ownerId;
     }
 
-    public String getName() {
+    public ListName getName() {
         return name;
     }
 

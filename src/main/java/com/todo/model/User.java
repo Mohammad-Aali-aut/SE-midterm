@@ -1,21 +1,23 @@
 package com.todo.model;
 
+import com.todo.exception.ValidationException;
+
 import java.util.Objects;
 
 public class User {
     private final long id;
-    private final String username;
-    private final String passwordHash;
+    private final Username username;
+    private final PasswordHash passwordHash;
 
-    public User(long id, String username, String passwordHash) {
-        if (username == null || username.trim().isEmpty()) {
-            throw new IllegalArgumentException("نام کاربری الزامی است.");
+    public User(long id, Username username, PasswordHash passwordHash) {
+        if (username == null) {
+            throw new ValidationException("نام کاربری الزامی است.");
         }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new IllegalArgumentException("هش رمز عبور نامعتبر است.");
+        if (passwordHash == null) {
+            throw new ValidationException("هش رمز عبور نامعتبر است.");
         }
         this.id = id;
-        this.username = username.trim();
+        this.username = username;
         this.passwordHash = passwordHash;
     }
 
@@ -23,11 +25,11 @@ public class User {
         return id;
     }
 
-    public String getUsername() {
+    public Username getUsername() {
         return username;
     }
 
-    public String getPasswordHash() {
+    public PasswordHash getPasswordHash() {
         return passwordHash;
     }
 
