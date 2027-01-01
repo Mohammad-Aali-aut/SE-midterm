@@ -1,0 +1,85 @@
+@startuml sequence-diagram
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #475569
+  LifeLineBackgroundColor #F8FAFC
+  ParticipantBackgroundColor #EFF6FF
+  ParticipantBorderColor #1D4ED8
+  ActorBackgroundColor #FFFFFF
+  ActorBorderColor #0F172A
+  GroupBackgroundColor #F8FAFC
+  GroupBorderColor #64748B
+}
+
+title Edit Task (US 9) — UML Sequence Diagram (Bonus)
+
+actor User
+participant "cli:TaskCli" as Cli
+participant "svc:TaskService" as Svc
+participant "sess:SessionReader" as Sess
+participant "tRepo:TaskRepository" as TRepo
+participant "lRepo:TaskListRepository" as LRepo
+participant "date:DateProvider" as DateP
+participant "task:Task" as Task
+
+User -> Cli : select edit task (taskId)
+activate Cli
+Cli -> Svc : getOwnedTask(taskId)
+activate Svc
+Svc -> Sess : requireCurrentUserId()
+Sess --> Svc : userId
+Svc -> TRepo : findById(taskId)
+TRepo --> Svc : Optional<Task>
+opt task is present
+  Svc -> LRepo : findById(task.listId)
+  LRepo --> Svc : Optional<TaskList>
+end
+
+alt task missing or list not owned by userId
+  Svc --> Cli : throws NotFoundException("مورد یافت نشد")
+  Cli --> User : "خطا: مورد یافت نشد"
+else task exists and belongs to userId
+  Svc --> Cli : task
+  deactivate Svc
+
+  alt task is already DONE
+    Cli --> User : "خطا: فقط کارهای انجام‌نشده قابل ویرایش هستند."
+  else task is PENDING
+    Cli -> User : prompt new title, priority, dueDate
+    User --> Cli : newTitle, newPriority, action, dueDateText
+    Cli -> Svc : editTask(taskId, newTitle, newPriority, action, dueDateText)
+    activate Svc
+    Svc -> Sess : requireCurrentUserId()
+    Sess --> Svc : userId
+    Svc -> TRepo : findById(taskId)
+    TRepo --> Svc : Optional.of(task)
+    Svc -> LRepo : findById(task.listId)
+    LRepo --> Svc : Optional.of(list)
+    Svc -> DateP : today()
+    DateP --> Svc : today
+
+    Svc -> Task : edit(resolvedTitle, resolvedPriority, resolvedDueDate, today)
+    activate Task
+    alt any new value is invalid
+      Task --> Svc : throws ValidationException (no mutation)
+      Svc --> Cli : propagates ValidationException
+      Cli --> User : "خطا: <validation message>"
+    else all new values are valid
+      Task --> Svc : updated atomically
+      deactivate Task
+      Svc -> TRepo : save(task)
+      TRepo --> Svc : savedTask
+      Svc --> Cli : savedTask
+      deactivate Svc
+      Cli --> User : "کار با موفقیت ویرایش شد."
+    end
+  end
+end
+deactivate Cli
+
+@enduml

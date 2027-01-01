@@ -1,0 +1,56 @@
+{
+  "domain": {
+    "name": "To-Do List",
+    "title": "Task Lifecycle & Overdue Review (Main Path)",
+    "assumptions": [
+      "Title 1..80, duplicates allowed",
+      "Due date optional, Gregorian >= today",
+      "Overdue sorted oldest due date then id asc"
+    ]
+  },
+  "dst": [
+    {
+      "seq": 1,
+      "actor": "User",
+      "activity": "adds",
+      "workObject": "New Task",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 2,
+      "actor": "To-Do System",
+      "activity": "displays",
+      "workObject": "List Tasks",
+      "target": "User"
+    },
+    {
+      "seq": 3,
+      "actor": "User",
+      "activity": "edits",
+      "workObject": "Incomplete Task",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 4,
+      "actor": "User",
+      "activity": "changes",
+      "workObject": "Task Status",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 5,
+      "actor": "To-Do System",
+      "activity": "lists",
+      "workObject": "Overdue Tasks",
+      "target": "User"
+    },
+    {
+      "seq": 6,
+      "actor": "User",
+      "activity": "confirms & deletes",
+      "workObject": "Confirmed Task",
+      "target": "To-Do System"
+    }
+  ],
+  "version": "2.0"
+}

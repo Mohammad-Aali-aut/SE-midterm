@@ -1,0 +1,69 @@
+@startuml activity-diagram
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam activity {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  DiamondBackgroundColor #FEF9C3
+  DiamondBorderColor #A16207
+  ArrowColor #334155
+}
+
+title Edit Task (US 9) — UML Activity Diagram
+
+|User|
+start
+:Select "Edit Task" and enter task ID;
+
+|TaskCli|
+:Parse numeric task ID;
+if ([valid numeric ID?]) then (no)
+  :Display validation error;
+  stop
+else (yes)
+endif
+:Call taskService.getOwnedTask(taskId);
+
+|TaskService & Repository|
+:Verify authenticated session (SessionReader);
+:Query taskRepository.findById(taskId)\nand taskListRepository.findById(listId);
+if ([task exists AND owned by user?]) then (no)
+  :Throw NotFoundException;
+  |TaskCli|
+  :Display "مورد یافت نشد";
+  stop
+else (yes)
+endif
+|TaskCli|
+if ([task.status == PENDING?]) then (no)
+  :Display "فقط کارهای انجام‌نشده قابل ویرایش هستند";
+  stop
+else (yes)
+endif
+
+|User|
+:Enter new title, priority, and due date\n(Enter = keep, "-" = clear due date);
+
+|TaskCli|
+:Parse priority & DueDateAction\nand call taskService.editTask(...);
+
+|TaskService & Repository|
+:Validate all new values atomically\n(TaskTitle 1..80, Priority, DueDate >= today);
+if ([all new values valid?]) then (no)
+  :Throw ValidationException\n(zero fields modified);
+  |TaskCli|
+  :Display validation error;
+  stop
+else (yes)
+endif
+|TaskService & Repository|
+:Call task.edit(...) and taskRepository.save(task);
+
+|TaskCli|
+:Display "کار با موفقیت ویرایش شد";
+stop
+
+@enduml

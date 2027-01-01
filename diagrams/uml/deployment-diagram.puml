@@ -1,0 +1,44 @@
+@startuml deployment-diagram
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName "DejaVu Sans"
+skinparam componentStyle uml2
+skinparam defaultFontSize 12
+skinparam node {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #334155
+}
+skinparam artifact {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+}
+skinparam database {
+  BackgroundColor #FEFCE8
+  BorderColor #A16207
+}
+
+title Single-Node Monolith — UML Deployment Diagram
+
+node "User Workstation\n<<device>>\n{OS = Linux / Windows / macOS}" as Host {
+  node "Terminal / Console\n<<executionEnvironment>>\n{encoding = UTF-8}" as Term {
+    artifact "stdin / stdout" as StdIO
+  }
+
+  node "Java Virtual Machine (JVM)\n<<executionEnvironment>>\n{JRE = Java 21 LTS}" as JVM {
+    artifact "To-Do CLI Application\n<<artifact>>\n{com.todo.Main}" as App {
+      component "Presentation (cli)" as C1
+      component "Application (service)" as C2
+      component "Domain (model)" as C3
+      component "Data Access (repository.memory)" as C4
+    }
+
+    database "JVM Heap Memory\n{storage = LinkedHashMap\nvolatile = true}" as Heap
+  }
+}
+
+Term -- JVM : Standard I/O\n(System.in / System.out)
+App --> Heap : Direct In-Process\nMethod Calls
+
+@enduml

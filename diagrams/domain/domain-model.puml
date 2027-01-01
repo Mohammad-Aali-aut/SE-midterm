@@ -1,0 +1,156 @@
+@startuml domain-model
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+  FontColor #0F172A
+}
+skinparam class<<entity>> {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  HeaderBackgroundColor #DBEAFE
+}
+skinparam class<<value object>> {
+  BackgroundColor #F0FDF4
+  BorderColor #15803D
+  HeaderBackgroundColor #DCFCE7
+}
+skinparam class<<enumeration>> {
+  BackgroundColor #FEFCE8
+  BorderColor #A16207
+  HeaderBackgroundColor #FEF9C3
+}
+
+title To-Do List — Domain Model
+
+class User <<entity>> {
+  - id: long
+  - username: Username
+  - passwordHash: PasswordHash
+  --
+  + getId(): long
+  + getUsername(): Username
+  + getPasswordHash(): PasswordHash
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class TaskList <<entity>> {
+  - id: long
+  - ownerId: long
+  - name: ListName
+  --
+  + getId(): long
+  + getOwnerId(): long
+  + getName(): ListName
+  + isOwnedBy(userId: long): boolean
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class Task <<entity>> {
+  - id: long
+  - listId: long
+  - title: TaskTitle
+  - priority: Priority
+  - dueDate: DueDate
+  - status: TaskStatus
+  --
+  + getId(): long
+  + getListId(): long
+  + getTitle(): TaskTitle
+  + getPriority(): Priority
+  + getDueDate(): Optional<DueDate>
+  + getStatus(): TaskStatus
+  + isDone(): boolean
+  + isPending(): boolean
+  + isOverdue(today: LocalDate): boolean
+  + edit(title: TaskTitle, priority: Priority, dueDate: DueDate, today: LocalDate): void
+  + changeStatus(newStatus: TaskStatus): void
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class Username <<value object>> {
+  - value: String
+  --
+  + Username(raw: String)
+  + getValue(): String
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class PasswordHash <<value object>> {
+  - value: String
+  --
+  + PasswordHash(hash: String)
+  + getValue(): String
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class ListName <<value object>> {
+  - value: String
+  --
+  + ListName(raw: String)
+  + getValue(): String
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class TaskTitle <<value object>> {
+  - value: String
+  --
+  + TaskTitle(raw: String)
+  + getValue(): String
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+class DueDate <<value object>> {
+  - date: LocalDate
+  --
+  + DueDate(date: LocalDate)
+  + {static} parseStrict(text: String): DueDate
+  + {static} ofFutureOrToday(date: LocalDate, today: LocalDate): DueDate
+  + getDate(): LocalDate
+  + isBefore(other: LocalDate): boolean
+  + compareTo(other: DueDate): int
+  + equals(o: Object): boolean
+  + hashCode(): int
+}
+
+enum Priority <<enumeration>> {
+  LOW
+  MEDIUM
+  HIGH
+  --
+  + getPersianLabel(): String
+  + {static} fromInput(input: String): Priority
+}
+
+enum TaskStatus <<enumeration>> {
+  PENDING
+  DONE
+  --
+  + getPersianLabel(): String
+}
+
+User "1" -- "0..*" TaskList : owns >
+TaskList "1" *-- "0..*" Task : contains >
+
+User "1" *-- "1" Username
+User "1" *-- "1" PasswordHash
+TaskList "1" *-- "1" ListName
+Task "1" *-- "1" TaskTitle
+Task "1" *-- "1" Priority
+Task "1" *-- "0..1" DueDate
+Task "1" *-- "1" TaskStatus
+
+@enduml

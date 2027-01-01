@@ -1,0 +1,86 @@
+@startuml object-diagram
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam object {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #334155
+  HeaderBackgroundColor #DBEAFE
+}
+
+title Runtime Snapshot — UML Object Diagram
+
+object "session : InMemorySessionManager" as session {
+  currentUserId = 1
+}
+
+object "ali : User" as u1 {
+  id = 1
+  username = Username("ali")
+  passwordHash = PasswordHash("a3f1...:9c8e...")
+}
+
+object "sara : User" as u2 {
+  id = 2
+  username = Username("sara")
+  passwordHash = PasswordHash("7b20...:4d1a...")
+}
+
+object "uniList : TaskList" as l1 {
+  id = 1
+  ownerId = 1
+  name = ListName("دانشگاه")
+}
+
+object "personalList : TaskList" as l2 {
+  id = 2
+  ownerId = 1
+  name = ListName("شخصی")
+}
+
+object "saraUniList : TaskList" as l3 {
+  id = 3
+  ownerId = 2
+  name = ListName("دانشگاه")
+}
+
+object "midtermTask : Task" as t1 {
+  id = 1
+  listId = 1
+  title = TaskTitle("گزارش میان‌ترم")
+  priority = Priority.HIGH
+  dueDate = DueDate(2027-01-01)
+  status = TaskStatus.PENDING
+}
+
+object "slidesTask : Task" as t2 {
+  id = 2
+  listId = 1
+  title = TaskTitle("مرور اسلایدها")
+  priority = Priority.MEDIUM
+  dueDate = null
+  status = TaskStatus.DONE
+}
+
+object "saraTask : Task" as t3 {
+  id = 3
+  listId = 3
+  title = TaskTitle("تمرین اول")
+  priority = Priority.LOW
+  dueDate = DueDate(2027-01-10)
+  status = TaskStatus.PENDING
+}
+
+session --> u1 : active user
+u1 -- l1 : owns
+u1 -- l2 : owns (empty, 0 tasks)
+u2 -- l3 : owns
+
+l1 -- t1 : contains
+l1 -- t2 : contains
+l3 -- t3 : contains
+
+@enduml
