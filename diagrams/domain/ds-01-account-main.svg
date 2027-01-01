@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="560" viewBox="0 0 980 560">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B91C1C"/>
+    </marker>
+    <style>
+      .title { font-family: "DejaVu Sans", sans-serif; font-size: 16px; font-weight: 700; fill: #0F172A; }
+      .panel-title { font-family: "DejaVu Sans", sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .label { font-family: "DejaVu Sans", sans-serif; font-size: 11.5px; font-weight: 600; fill: #0F172A; text-anchor: middle; }
+      .verb { font-family: "DejaVu Sans", sans-serif; font-size: 11px; fill: #1E293B; text-anchor: middle; }
+      .seq-text { font-family: "DejaVu Sans", sans-serif; font-size: 10.5px; font-weight: 700; fill: #FFFFFF; text-anchor: middle; dominant-baseline: central; }
+      .note { font-family: "DejaVu Sans", sans-serif; font-size: 10.5px; fill: #334155; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="980" height="560" fill="#FFFFFF"/>
+  <rect x="10" y="10" width="960" height="540" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <rect x="10" y="10" width="960" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+  <line x1="10" y1="56" x2="970" y2="56" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="26" y="38" class="title">Domain Story 1 — Account Registration, Login &amp; Logout (US 1–3, Main Path)</text>
+
+  <g transform="translate(92,150)">
+
+        <circle cx="0" cy="-10" r="8" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-dasharray="3,2"/>
+        <path d="M-16,18 C-16,5 -9,0 0,0 C9,0 16,5 16,18 Z" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linejoin="round"/>
+    
+    <text x="0" y="31" class="label">Guest</text>
+  </g>
+  <g transform="translate(92,395)">
+
+        <circle cx="0" cy="-10" r="8" fill="none" stroke="#0F172A" stroke-width="2.4"/>
+        <path d="M-16,18 C-16,5 -9,0 0,0 C9,0 16,5 16,18 Z" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linejoin="round"/>
+    
+    <text x="0" y="31" class="label">User</text>
+  </g>
+  <g transform="translate(625,275)">
+
+        <rect x="-17" y="-14" width="34" height="22" rx="2.5" fill="none" stroke="#0F172A" stroke-width="2.4"/>
+        <line x1="-21" y1="13" x2="21" y2="13" stroke="#0F172A" stroke-width="2.8" stroke-linecap="round"/>
+        <line x1="-6" y1="8" x2="-6" y2="13" stroke="#0F172A" stroke-width="2.2"/>
+        <line x1="6" y1="8" x2="6" y2="13" stroke="#0F172A" stroke-width="2.2"/>
+    
+    <text x="0" y="31" class="label">To-Do System</text>
+  </g>
+  <g transform="translate(360,112)">
+
+        <circle cx="-7" cy="0" r="7" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>
+        <line x1="0" y1="0" x2="17" y2="0" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="11" y1="0" x2="11" y2="6" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="16" y1="0" x2="16" y2="5" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+    
+    <text x="0" y="31" class="label">Signup</text>
+    <text x="0" y="44" class="label">Credentials</text>
+  </g>
+  <g transform="translate(360,208)">
+
+        <rect x="-16" y="-13" width="32" height="26" rx="3" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>
+        <circle cx="-6" cy="-3" r="4" fill="none" stroke="#1D4ED8" stroke-width="1.8"/>
+        <path d="M-12,8 C-12,3 -9,1 -6,1 C-3,1 0,3 0,8" fill="none" stroke="#1D4ED8" stroke-width="1.8"/>
+        <line x1="4" y1="-4" x2="12" y2="-4" stroke="#1D4ED8" stroke-width="2"/>
+        <line x1="4" y1="2" x2="12" y2="2" stroke="#1D4ED8" stroke-width="2"/>
+        <line x1="4" y1="8" x2="10" y2="8" stroke="#1D4ED8" stroke-width="2"/>
+    
+    <text x="0" y="31" class="label">User Account</text>
+  </g>
+  <g transform="translate(360,305)">
+
+        <circle cx="-7" cy="0" r="7" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>
+        <line x1="0" y1="0" x2="17" y2="0" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="11" y1="0" x2="11" y2="6" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="16" y1="0" x2="16" y2="5" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+    
+    <text x="0" y="31" class="label">Login</text>
+    <text x="0" y="44" class="label">Credentials</text>
+  </g>
+  <g transform="translate(360,398)">
+
+        <rect x="-14" y="-14" width="28" height="28" rx="4" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>
+        <path d="M-5,-5 L5,0 L-5,5" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="-11" y1="0" x2="4" y2="0" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+    
+    <text x="0" y="31" class="label">User Session</text>
+  </g>
+  <g transform="translate(360,488)">
+
+        <rect x="-14" y="-14" width="28" height="28" rx="4" fill="none" stroke="#1D4ED8" stroke-width="2.2"/>
+        <path d="M-5,-5 L5,0 L-5,5" fill="none" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="-11" y1="0" x2="4" y2="0" stroke="#1D4ED8" stroke-width="2.2" stroke-linecap="round"/>
+    
+    <text x="0" y="31" class="label">Active Session</text>
+  </g>
+  <polyline points="118,138 168,112 326,112" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="242" cy="96" r="11" fill="#1D4ED8"/>
+  <text x="242" y="96" class="seq-text">01</text>
+  <text x="242" y="128" class="verb">submits</text>
+  <polyline points="394,112 558,112 612,250" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="478" y="104" class="verb">to</text>
+  <polyline points="598,260 540,208 394,208" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="474" cy="192" r="11" fill="#1D4ED8"/>
+  <text x="474" y="192" class="seq-text">02</text>
+  <text x="474" y="224" class="verb">hashes &amp; creates</text>
+  <polyline points="118,382 168,305 326,305" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="242" cy="289" r="11" fill="#1D4ED8"/>
+  <text x="242" y="289" class="seq-text">03</text>
+  <text x="242" y="321" class="verb">provides</text>
+  <polyline points="394,305 542,305 596,276" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="474" y="297" class="verb">to</text>
+  <polyline points="596,275 545,398 394,398" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="474" cy="382" r="11" fill="#1D4ED8"/>
+  <text x="474" y="382" class="seq-text">04</text>
+  <text x="474" y="414" class="verb">starts</text>
+  <polyline points="326,398 168,398 120,395" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="242" y="390" class="verb">for</text>
+  <polyline points="118,408 168,488 326,488" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="242" cy="472" r="11" fill="#1D4ED8"/>
+  <text x="242" y="472" class="seq-text">05</text>
+  <text x="242" y="504" class="verb">ends</text>
+  <polyline points="394,488 568,488 596,282" fill="none" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="485" y="480" class="verb">in</text>
+  <path d="M713,86 L705,86 L705,154 L713,154" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <text x="715" y="100" class="note">US 1 Rules:</text>
+  <text x="715" y="114" class="note">- username &amp; password required</text>
+  <text x="715" y="128" class="note">- username trimmed &amp; unique</text>
+  <text x="715" y="142" class="note">- password &gt;= 8 chars (hashed)</text>
+  <path d="M713,232 L705,232 L705,286 L713,286" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <text x="715" y="246" class="note">US 2 Rules:</text>
+  <text x="715" y="260" class="note">- valid username &amp; password</text>
+  <text x="715" y="274" class="note">  starts authenticated session</text>
+  <path d="M713,365 L705,365 L705,419 L713,419" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <text x="715" y="379" class="note">US 3 Rules:</text>
+  <text x="715" y="393" class="note">- after logout, US 4–12</text>
+  <text x="715" y="407" class="note">  require logging in again</text>
+</svg>
