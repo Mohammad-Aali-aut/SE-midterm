@@ -1,0 +1,71 @@
+{
+  "domain": {
+    "name": "To-Do List",
+    "title": "Domain Story 4 — Task List Alternative Paths (US 4, 6 & Ownership Rule)",
+    "assumptions": [
+      "Alt 4A — Invalid or Duplicate List Name (US 4)",
+      "Alt 4B — Attempt to Delete Non-Empty List (US 6)",
+      "Alt 4C — Missing or Another User's List ID (Shared Rule US 4–12)"
+    ]
+  },
+  "dst": [
+    {
+      "story": "Alt 4A — Invalid or Duplicate List Name (US 4)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "submits",
+          "workObject": "Invalid / Duplicate List Name",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "returns",
+          "workObject": "Validation Error",
+          "target": "User"
+        }
+      ]
+    },
+    {
+      "story": "Alt 4B — Attempt to Delete Non-Empty List (US 6)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "attempts to delete",
+          "workObject": "Non-Empty Task List",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "reports",
+          "workObject": "Rejection Reason",
+          "target": "User"
+        }
+      ]
+    },
+    {
+      "story": "Alt 4C — Missing or Another User's List ID (Shared Rule US 4–12)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "references",
+          "workObject": "Unknown / Foreign List ID",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "reports",
+          "workObject": "\"Not Found\" Message",
+          "target": "User"
+        }
+      ]
+    }
+  ],
+  "version": "2.0"
+}

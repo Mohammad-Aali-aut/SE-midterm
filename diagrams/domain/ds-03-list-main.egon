@@ -1,0 +1,35 @@
+{
+  "domain": {
+    "name": "To-Do List",
+    "title": "Managing Task Lists (Main Path)",
+    "assumptions": [
+      "Name 1..40 trimmed, unique per user",
+      "Empty list shows remaining count 0",
+      "Only empty list can be deleted"
+    ]
+  },
+  "dst": [
+    {
+      "seq": 1,
+      "actor": "User",
+      "activity": "creates",
+      "workObject": "Task List",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 2,
+      "actor": "To-Do System",
+      "activity": "displays",
+      "workObject": "Task Lists Summary",
+      "target": "User"
+    },
+    {
+      "seq": 3,
+      "actor": "User",
+      "activity": "deletes",
+      "workObject": "Empty Task List",
+      "target": "To-Do System"
+    }
+  ],
+  "version": "2.0"
+}

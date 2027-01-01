@@ -1,0 +1,91 @@
+{
+  "domain": {
+    "name": "To-Do List",
+    "title": "Domain Story 6 — Task Alternative Paths (US 7–11 & Ownership Rule)",
+    "assumptions": [
+      "Alt 6A — Edit Completed Task or Invalid New Value (US 9)",
+      "Alt 6B — Request Already-Active Task Status (US 10)",
+      "Alt 6C — Cancel Task Deletion Confirmation (US 11)",
+      "Alt 6D — Missing or Foreign Task ID (Shared Rule US 4–12)"
+    ]
+  },
+  "dst": [
+    {
+      "story": "Alt 6A — Edit Completed Task or Invalid New Value (US 9)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "submits edit for",
+          "workObject": "Done Task / Invalid Field",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "rejects with",
+          "workObject": "Rule Error Message",
+          "target": "User"
+        }
+      ]
+    },
+    {
+      "story": "Alt 6B — Request Already-Active Task Status (US 10)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "submits",
+          "workObject": "Same Task Status",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "rejects with",
+          "workObject": "Status Error Message",
+          "target": "User"
+        }
+      ]
+    },
+    {
+      "story": "Alt 6C — Cancel Task Deletion Confirmation (US 11)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "declines",
+          "workObject": "Deletion Confirmation",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "keeps",
+          "workObject": "Unchanged Task",
+          "target": "User"
+        }
+      ]
+    },
+    {
+      "story": "Alt 6D — Missing or Foreign Task ID (Shared Rule US 4–12)",
+      "sentences": [
+        {
+          "seq": 1,
+          "actor": "User",
+          "activity": "references",
+          "workObject": "Unknown / Foreign Task ID",
+          "target": "To-Do System"
+        },
+        {
+          "seq": 2,
+          "actor": "To-Do System",
+          "activity": "reports",
+          "workObject": "\"Not Found\" Message",
+          "target": "User"
+        }
+      ]
+    }
+  ],
+  "version": "2.0"
+}

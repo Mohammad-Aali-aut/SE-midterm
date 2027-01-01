@@ -1,0 +1,48 @@
+{
+  "domain": {
+    "name": "To-Do List",
+    "title": "Account Registration, Login & Logout (Main Path)",
+    "assumptions": [
+      "Username trimmed and unique",
+      "Password >= 8 chars stored as hash",
+      "Logout blocks US 4-12 until re-login"
+    ]
+  },
+  "dst": [
+    {
+      "seq": 1,
+      "actor": "Guest",
+      "activity": "submits",
+      "workObject": "Signup Credentials",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 2,
+      "actor": "To-Do System",
+      "activity": "hashes & creates",
+      "workObject": "User Account"
+    },
+    {
+      "seq": 3,
+      "actor": "User",
+      "activity": "provides",
+      "workObject": "Login Credentials",
+      "target": "To-Do System"
+    },
+    {
+      "seq": 4,
+      "actor": "To-Do System",
+      "activity": "starts",
+      "workObject": "User Session",
+      "target": "User"
+    },
+    {
+      "seq": 5,
+      "actor": "User",
+      "activity": "ends",
+      "workObject": "Active Session",
+      "target": "To-Do System"
+    }
+  ],
+  "version": "2.0"
+}
