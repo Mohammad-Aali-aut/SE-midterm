@@ -1,12 +1,24 @@
 package com.todo;
 
-import com.todo.cli.TodoCli;
+import com.todo.cli.MainMenuCli;
+import com.todo.config.AppConfig;
+import com.todo.exception.NotFoundException;
 import com.todo.model.Priority;
 import com.todo.model.Task;
 import com.todo.model.TaskList;
 import com.todo.model.TaskStatus;
 import com.todo.model.User;
+import com.todo.repository.TaskListRepository;
+import com.todo.repository.TaskRepository;
+import com.todo.repository.UserRepository;
+import com.todo.repository.memory.InMemoryTaskListRepository;
+import com.todo.repository.memory.InMemoryTaskRepository;
+import com.todo.repository.memory.InMemoryUserRepository;
 import com.todo.service.AuthService;
+import com.todo.service.DateProvider;
+import com.todo.service.InMemorySessionManager;
+import com.todo.service.PasswordHasher;
+import com.todo.service.Sha256PasswordHasher;
 import com.todo.service.TaskListService;
 import com.todo.service.TaskListService.TaskListSummary;
 import com.todo.service.TaskService;
@@ -17,44 +29,40 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public class BehaviorVerificationTest {
     private static int passed = 0;
     private static int failed = 0;
 
-    static class MutableClock extends Clock {
-        private LocalDate currentDate;
-        private final ZoneId zone = ZoneId.of("UTC");
+    static class FixedDateProvider implements DateProvider {
+        private LocalDate today;
 
-        MutableClock(LocalDate initial) {
-            this.currentDate = initial;
+        FixedDateProvider(LocalDate today) {
+            this.today = today;
         }
 
-        void setDate(LocalDate date) {
-            this.currentDate = date;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return zone;
+        void setToday(LocalDate today) {
+            this.today = today;
         }
 
         @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
+        public LocalDate today() {
+            return today;
         }
+    }
 
-        @Override
-        public Instant instant() {
-            return currentDate.atStartOfDay(zone).toInstant();
-        }
+    static class TestContext {
+        final UserRepository userRepo = new InMemoryUserRepository();
+        final TaskListRepository listRepo = new InMemoryTaskListRepository();
+        final TaskRepository taskRepo = new InMemoryTaskRepository();
+        final PasswordHasher hasher = new Sha256PasswordHasher();
+        final InMemorySessionManager session = new InMemorySessionManager();
+        final FixedDateProvider dateProvider = new FixedDateProvider(LocalDate.of(2027, 1, 1));
+        final AuthService auth = new AuthService(userRepo, hasher, session, session);
+        final TaskListService listService = new TaskListService(listRepo, taskRepo, session);
+        final TaskService taskService = new TaskService(listRepo, taskRepo, session, dateProvider);
     }
 
     public static void main(String[] args) {
@@ -80,95 +88,78 @@ public class BehaviorVerificationTest {
     }
 
     private static void testUS1_Register() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        AuthService auth = new AuthService(users);
+        TestContext ctx = new TestContext();
 
-        User u1 = auth.register("  ali  ", "pass1234");
-        check("US1: trims username", "ali".equals(u1.getUsername()));
-        check("US1: password stored as hash, not plaintext", !u1.getPasswordHash().contains("pass1234"));
+        User u1 = ctx.auth.register("  ali  ", "pass1234");
+        check("US1: trims username", "ali".equals(u1.getUsername().getValue()));
+        check("US1: password stored as hash, not plaintext", !u1.getPasswordHash().getValue().contains("pass1234"));
 
-        checkThrows("US1: duplicate trimmed username rejected", () -> auth.register("ali", "another99"));
-        checkThrows("US1: empty username rejected", () -> auth.register("   ", "pass1234"));
-        checkThrows("US1: short password (<8) rejected", () -> auth.register("reza", "1234567"));
-        check("US1: failed signups do not add users", users.size() == 1);
+        checkThrows("US1: duplicate trimmed username rejected", () -> ctx.auth.register("ali", "another99"));
+        checkThrows("US1: empty username rejected", () -> ctx.auth.register("   ", "pass1234"));
+        checkThrows("US1: short password (<8) rejected", () -> ctx.auth.register("reza", "1234567"));
+        check("US1: failed signups do not add users", ctx.userRepo.findById(2L).isEmpty());
     }
 
     private static void testUS2_Login() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        AuthService auth = new AuthService(users);
-        auth.register("ali", "secret123");
+        TestContext ctx = new TestContext();
+        ctx.auth.register("ali", "secret123");
 
-        checkThrows("US2: wrong password rejected", () -> auth.login("ali", "wrongpass"));
-        check("US2: remains guest on failed login", !auth.isLoggedIn());
+        checkThrows("US2: wrong password rejected", () -> ctx.auth.login("ali", "wrongpass"));
+        check("US2: remains guest on failed login", !ctx.auth.isLoggedIn());
 
-        checkThrows("US2: unknown user rejected", () -> auth.login("ghost", "secret123"));
-        check("US2: still guest", !auth.isLoggedIn());
+        checkThrows("US2: unknown user rejected", () -> ctx.auth.login("ghost", "secret123"));
+        check("US2: still guest", !ctx.auth.isLoggedIn());
 
-        User logged = auth.login("  ali ", "secret123");
-        check("US2: valid login succeeds", auth.isLoggedIn() && logged.getUsername().equals("ali"));
+        User logged = ctx.auth.login("  ali ", "secret123");
+        check("US2: valid login succeeds", ctx.auth.isLoggedIn() && logged.getUsername().getValue().equals("ali"));
     }
 
     private static void testUS3_LogoutAndAuthGuard() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        auth.logout();
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        ctx.auth.logout();
 
-        check("US3: logged out", !auth.isLoggedIn());
-        checkThrows("US3: US4 blocked after logout", () -> listService.createList("Work"));
-        checkThrows("US3: US5 blocked after logout", listService::getUserLists);
-        checkThrows("US3: US12 blocked after logout", taskService::getOverdueTasks);
+        check("US3: logged out", !ctx.auth.isLoggedIn());
+        checkThrows("US3: US4 blocked after logout", () -> ctx.listService.createList("Work"));
+        checkThrows("US3: US5 blocked after logout", ctx.listService::getUserLists);
+        checkThrows("US3: US12 blocked after logout", ctx.taskService::getOverdueTasks);
     }
 
     private static void testUS4_CreateList() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.register("sara", "secret123");
-        auth.login("ali", "secret123");
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.register("sara", "secret123");
+        ctx.auth.login("ali", "secret123");
 
-        TaskList l1 = listService.createList("  دانشگاه  ");
-        check("US4: trimmed list name saved", "دانشگاه".equals(l1.getName()));
-        checkThrows("US4: duplicate list name for same user rejected", () -> listService.createList("دانشگاه"));
-        checkThrows("US4: empty list name rejected", () -> listService.createList("   "));
-        checkThrows("US4: >40 chars list name rejected", () -> listService.createList("a".repeat(41)));
+        TaskList l1 = ctx.listService.createList("  دانشگاه  ");
+        check("US4: trimmed list name saved", "دانشگاه".equals(l1.getName().getValue()));
+        checkThrows("US4: duplicate list name for same user rejected", () -> ctx.listService.createList("دانشگاه"));
+        checkThrows("US4: empty list name rejected", () -> ctx.listService.createList("   "));
+        checkThrows("US4: >40 chars list name rejected", () -> ctx.listService.createList("a".repeat(41)));
 
-        auth.logout();
-        auth.login("sara", "secret123");
-        TaskList saraList = listService.createList("دانشگاه");
-        check("US4: another user can reuse same list name", saraList.getName().equals("دانشگاه"));
+        ctx.auth.logout();
+        ctx.auth.login("sara", "secret123");
+        TaskList saraList = ctx.listService.createList("دانشگاه");
+        check("US4: another user can reuse same list name", saraList.getName().getValue().equals("دانشگاه"));
     }
 
     private static void testUS5_ViewLists() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        check("US5: no lists initially", listService.getUserLists().isEmpty());
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        check("US5: no lists initially", ctx.listService.getUserLists().isEmpty());
 
-        TaskList emptyList = listService.createList("خالی");
-        TaskList workList = listService.createList("کار");
-        Task t1 = taskService.addTask(workList.getId(), "گزارش", Priority.HIGH, "2027-01-10");
-        taskService.addTask(workList.getId(), "ایمیل", Priority.LOW, "");
-        taskService.changeTaskStatus(t1.getId(), TaskStatus.DONE);
+        TaskList emptyList = ctx.listService.createList("خالی");
+        TaskList workList = ctx.listService.createList("کار");
+        Task t1 = ctx.taskService.addTask(workList.getId(), "گزارش", Priority.HIGH, "2027-01-10");
+        ctx.taskService.addTask(workList.getId(), "ایمیل", Priority.LOW, "");
+        ctx.taskService.changeTaskStatus(t1.getId(), TaskStatus.DONE);
 
-        List<TaskListSummary> summaries = listService.getUserLists();
+        List<TaskListSummary> summaries = ctx.listService.getUserLists();
         check("US5: returns 2 lists", summaries.size() == 2);
         check("US5: empty list shows 0 remaining",
                 summaries.get(0).id() == emptyList.getId() && summaries.get(0).incompleteCount() == 0);
@@ -177,67 +168,49 @@ public class BehaviorVerificationTest {
     }
 
     private static void testUS6_DeleteList() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
 
-        TaskList l1 = listService.createList("موقت");
-        TaskList l2 = listService.createList("دارای کار انجام‌شده");
-        Task doneTask = taskService.addTask(l2.getId(), "تمرین", Priority.MEDIUM, null);
-        taskService.changeTaskStatus(doneTask.getId(), TaskStatus.DONE);
+        TaskList l1 = ctx.listService.createList("موقت");
+        TaskList l2 = ctx.listService.createList("دارای کار انجام‌شده");
+        Task doneTask = ctx.taskService.addTask(l2.getId(), "تمرین", Priority.MEDIUM, null);
+        ctx.taskService.changeTaskStatus(doneTask.getId(), TaskStatus.DONE);
 
-        listService.deleteList(l1.getId());
-        check("US6: empty list deleted", !lists.containsKey(l1.getId()));
+        ctx.listService.deleteList(l1.getId());
+        check("US6: empty list deleted", ctx.listRepo.findById(l1.getId()).isEmpty());
 
-        checkThrows("US6: list with only completed task cannot be deleted", () -> listService.deleteList(l2.getId()));
-        check("US6: rejected delete leaves list intact", lists.containsKey(l2.getId()));
+        checkThrows("US6: list with only completed task cannot be deleted", () -> ctx.listService.deleteList(l2.getId()));
+        check("US6: rejected delete leaves list intact", ctx.listRepo.findById(l2.getId()).isPresent());
     }
 
     private static void testUS7_AddTask() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        TaskList l = listService.createList("درس");
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        TaskList l = ctx.listService.createList("درس");
 
-        Task t1 = taskService.addTask(l.getId(), "  مطالعه  ", Priority.HIGH, "2027-01-01");
-        Task t2 = taskService.addTask(l.getId(), "مطالعه", Priority.LOW, "");
+        Task t1 = ctx.taskService.addTask(l.getId(), "  مطالعه  ", Priority.HIGH, "2027-01-01");
+        Task t2 = ctx.taskService.addTask(l.getId(), "مطالعه", Priority.LOW, "");
         check("US7: trimmed title & today due date allowed",
-                t1.getTitle().equals("مطالعه") && LocalDate.of(2027, 1, 1).equals(t1.getDueDate()));
+                t1.getTitle().getValue().equals("مطالعه")
+                        && t1.getDueDate().isPresent()
+                        && LocalDate.of(2027, 1, 1).equals(t1.getDueDate().get().getDate()));
         check("US7: duplicate title allowed with unique id",
-                t2.getTitle().equals("مطالعه") && t2.getId() != t1.getId());
-        check("US7: optional due date null & initial status PENDING",
-                t2.getDueDate() == null && t2.getStatus() == TaskStatus.PENDING);
+                t2.getTitle().getValue().equals("مطالعه") && t2.getId() != t1.getId());
+        check("US7: optional due date empty & initial status PENDING",
+                t2.getDueDate().isEmpty() && t2.getStatus() == TaskStatus.PENDING);
 
-        checkThrows("US7: empty title rejected", () -> taskService.addTask(l.getId(), "   ", Priority.LOW, null));
-        checkThrows("US7: >80 char title rejected", () -> taskService.addTask(l.getId(), "x".repeat(81), Priority.LOW, null));
-        checkThrows("US7: past due date rejected", () -> taskService.addTask(l.getId(), "تست", Priority.LOW, "2026-12-31"));
-        checkThrows("US7: invalid calendar date 2027-02-30 rejected", () -> taskService.addTask(l.getId(), "تست", Priority.LOW, "2027-02-30"));
-        check("US7: invalid adds do not pollute tasks", tasks.size() == 2);
+        checkThrows("US7: empty title rejected", () -> ctx.taskService.addTask(l.getId(), "   ", Priority.LOW, null));
+        checkThrows("US7: >80 char title rejected", () -> ctx.taskService.addTask(l.getId(), "x".repeat(81), Priority.LOW, null));
+        checkThrows("US7: past due date rejected", () -> ctx.taskService.addTask(l.getId(), "تست", Priority.LOW, "2026-12-31"));
+        checkThrows("US7: invalid calendar date 2027-02-30 rejected", () -> ctx.taskService.addTask(l.getId(), "تست", Priority.LOW, "2027-02-30"));
+        check("US7: invalid adds do not pollute tasks", ctx.taskRepo.countByListId(l.getId()) == 2);
     }
 
     private static void testUS8_ViewTasks() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
-
         String script = String.join("\n",
                 "1", "ali", "secret123",
                 "2", "ali", "secret123",
@@ -249,9 +222,11 @@ public class BehaviorVerificationTest {
         ) + "\n";
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        TodoCli cli = new TodoCli(auth, listService, taskService,
+        MainMenuCli cli = AppConfig.createApp(
                 new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)),
-                new PrintStream(baos, true, StandardCharsets.UTF_8));
+                new PrintStream(baos, true, StandardCharsets.UTF_8),
+                new FixedDateProvider(LocalDate.of(2027, 1, 1))
+        );
         cli.start();
         String output = baos.toString(StandardCharsets.UTF_8);
 
@@ -262,71 +237,51 @@ public class BehaviorVerificationTest {
     }
 
     private static void testUS9_EditTask() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        TaskList l = listService.createList("پروژه");
-        Task t = taskService.addTask(l.getId(), "عنوان قدیم", Priority.LOW, "2027-01-10");
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        TaskList l = ctx.listService.createList("پروژه");
+        Task t = ctx.taskService.addTask(l.getId(), "عنوان قدیم", Priority.LOW, "2027-01-10");
 
-        // atomic failure: valid new title + valid priority + INVALID past due date -> nothing changes!
         checkThrows("US9: invalid due date rejects entire edit atomically",
-                () -> taskService.editTask(t.getId(), "عنوان جدید", Priority.HIGH, DueDateAction.SET, "2026-01-01"));
-        check("US9: title unchanged after failed edit", t.getTitle().equals("عنوان قدیم"));
+                () -> ctx.taskService.editTask(t.getId(), "عنوان جدید", Priority.HIGH, DueDateAction.SET, "2026-01-01"));
+        check("US9: title unchanged after failed edit", t.getTitle().getValue().equals("عنوان قدیم"));
         check("US9: priority unchanged after failed edit", t.getPriority() == Priority.LOW);
-        check("US9: dueDate unchanged after failed edit", LocalDate.of(2027, 1, 10).equals(t.getDueDate()));
+        check("US9: dueDate unchanged after failed edit",
+                t.getDueDate().isPresent() && LocalDate.of(2027, 1, 10).equals(t.getDueDate().get().getDate()));
 
-        // valid edit + remove due date
-        taskService.editTask(t.getId(), "عنوان جدید", Priority.HIGH, DueDateAction.CLEAR, null);
+        ctx.taskService.editTask(t.getId(), "عنوان جدید", Priority.HIGH, DueDateAction.CLEAR, null);
         check("US9: valid edit updates title, priority and removes dueDate",
-                t.getTitle().equals("عنوان جدید") && t.getPriority() == Priority.HIGH && t.getDueDate() == null);
+                t.getTitle().getValue().equals("عنوان جدید")
+                        && t.getPriority() == Priority.HIGH
+                        && t.getDueDate().isEmpty());
 
-        // completed task cannot be edited
-        taskService.changeTaskStatus(t.getId(), TaskStatus.DONE);
+        ctx.taskService.changeTaskStatus(t.getId(), TaskStatus.DONE);
         checkThrows("US9: completed task cannot be edited",
-                () -> taskService.editTask(t.getId(), "تغییر", null, DueDateAction.KEEP, null));
-        check("US9: completed task remains unchanged", t.getTitle().equals("عنوان جدید"));
+                () -> ctx.taskService.editTask(t.getId(), "تغییر", null, DueDateAction.KEEP, null));
+        check("US9: completed task remains unchanged", t.getTitle().getValue().equals("عنوان جدید"));
     }
 
     private static void testUS10_ChangeStatus() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        TaskList l = listService.createList("کارها");
-        Task t = taskService.addTask(l.getId(), "تست", Priority.MEDIUM, null);
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        TaskList l = ctx.listService.createList("کارها");
+        Task t = ctx.taskService.addTask(l.getId(), "تست", Priority.MEDIUM, null);
 
-        checkThrows("US10: setting already PENDING rejected", () -> taskService.changeTaskStatus(t.getId(), TaskStatus.PENDING));
+        checkThrows("US10: setting already PENDING rejected", () -> ctx.taskService.changeTaskStatus(t.getId(), TaskStatus.PENDING));
 
-        taskService.changeTaskStatus(t.getId(), TaskStatus.DONE);
-        check("US10: marked DONE updates US5 count to 0", listService.getUserLists().get(0).incompleteCount() == 0);
-        checkThrows("US10: setting already DONE rejected", () -> taskService.changeTaskStatus(t.getId(), TaskStatus.DONE));
+        ctx.taskService.changeTaskStatus(t.getId(), TaskStatus.DONE);
+        check("US10: marked DONE updates US5 count to 0", ctx.listService.getUserLists().get(0).incompleteCount() == 0);
+        checkThrows("US10: setting already DONE rejected", () -> ctx.taskService.changeTaskStatus(t.getId(), TaskStatus.DONE));
 
-        taskService.changeTaskStatus(t.getId(), TaskStatus.PENDING);
-        check("US10: reverted to PENDING updates US5 count to 1", listService.getUserLists().get(0).incompleteCount() == 1);
+        ctx.taskService.changeTaskStatus(t.getId(), TaskStatus.PENDING);
+        check("US10: reverted to PENDING updates US5 count to 1", ctx.listService.getUserLists().get(0).incompleteCount() == 1);
     }
 
     private static void testUS11_DeleteTaskAndCliConfirmation() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
-
         String script = String.join("\n",
                 "1", "ali", "secret123",
                 "2", "ali", "secret123",
@@ -337,90 +292,82 @@ public class BehaviorVerificationTest {
                 "8", "1", "n",
                 "8", "1", "y",
                 "8", "2", "بله",
+                "5", "1",
                 "0"
         ) + "\n";
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        TodoCli cli = new TodoCli(auth, listService, taskService,
+        MainMenuCli cli = AppConfig.createApp(
                 new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)),
-                new PrintStream(baos, true, StandardCharsets.UTF_8));
+                new PrintStream(baos, true, StandardCharsets.UTF_8),
+                new FixedDateProvider(LocalDate.of(2027, 1, 1))
+        );
         cli.start();
         String output = baos.toString(StandardCharsets.UTF_8);
 
         check("US11: cancel confirmation preserves task", output.contains("حذف کار لغو شد."));
-        check("US11: confirmed deletion deletes both pending and done tasks", tasks.isEmpty());
+        check("US11: confirmed deletion deletes both pending and done tasks", output.contains("این فهرست خالی است."));
     }
 
     private static void testUS12_OverdueTasks() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.login("ali", "secret123");
-        TaskList l1 = listService.createList("دانشگاه");
-        TaskList l2 = listService.createList("خانه");
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.login("ali", "secret123");
+        TaskList l1 = ctx.listService.createList("دانشگاه");
+        TaskList l2 = ctx.listService.createList("خانه");
 
-        Task t1 = taskService.addTask(l1.getId(), "کار مهلت ۳ ژانویه", Priority.HIGH, "2027-01-03");
-        Task t2 = taskService.addTask(l2.getId(), "کار مهلت ۱ ژانویه (id=2)", Priority.LOW, "2027-01-01");
-        Task t3 = taskService.addTask(l1.getId(), "کار مهلت ۱ ژانویه (id=3)", Priority.MEDIUM, "2027-01-01");
-        Task t4 = taskService.addTask(l1.getId(), "کار انجام‌شده مهلت ۱ ژانویه", Priority.HIGH, "2027-01-01");
-        taskService.changeTaskStatus(t4.getId(), TaskStatus.DONE);
-        taskService.addTask(l2.getId(), "کار مهلت امروز ۵ ژانویه", Priority.LOW, "2027-01-05");
-        taskService.addTask(l2.getId(), "کار بدون مهلت", Priority.LOW, "");
+        Task t1 = ctx.taskService.addTask(l1.getId(), "کار مهلت ۳ ژانویه", Priority.HIGH, "2027-01-03");
+        Task t2 = ctx.taskService.addTask(l2.getId(), "کار مهلت ۱ ژانویه (id=2)", Priority.LOW, "2027-01-01");
+        Task t3 = ctx.taskService.addTask(l1.getId(), "کار مهلت ۱ ژانویه (id=3)", Priority.MEDIUM, "2027-01-01");
+        Task t4 = ctx.taskService.addTask(l1.getId(), "کار انجام‌شده مهلت ۱ ژانویه", Priority.HIGH, "2027-01-01");
+        ctx.taskService.changeTaskStatus(t4.getId(), TaskStatus.DONE);
+        ctx.taskService.addTask(l2.getId(), "کار مهلت امروز ۵ ژانویه", Priority.LOW, "2027-01-05");
+        ctx.taskService.addTask(l2.getId(), "کار بدون مهلت", Priority.LOW, "");
 
-        // advance date to 2027-01-05
-        clock.setDate(LocalDate.of(2027, 1, 5));
+        ctx.dateProvider.setToday(LocalDate.of(2027, 1, 5));
 
-        List<OverdueTaskItem> overdue = taskService.getOverdueTasks();
+        List<OverdueTaskItem> overdue = ctx.taskService.getOverdueTasks();
         check("US12: returns exactly 3 pending overdue tasks", overdue.size() == 3);
         check("US12: sorted oldest due date first, then ascending id",
                 overdue.get(0).task().getId() == t2.getId()
                         && overdue.get(1).task().getId() == t3.getId()
                         && overdue.get(2).task().getId() == t1.getId());
         check("US12: includes parent list names",
-                overdue.get(0).listName().equals("خانه")
-                        && overdue.get(1).listName().equals("دانشگاه")
-                        && overdue.get(2).listName().equals("دانشگاه"));
+                overdue.get(0).listName().getValue().equals("خانه")
+                        && overdue.get(1).listName().getValue().equals("دانشگاه")
+                        && overdue.get(2).listName().getValue().equals("دانشگاه"));
     }
 
     private static void testOwnershipIsolation() {
-        Map<Long, User> users = new LinkedHashMap<>();
-        Map<Long, TaskList> lists = new LinkedHashMap<>();
-        Map<Long, Task> tasks = new LinkedHashMap<>();
-        MutableClock clock = new MutableClock(LocalDate.of(2027, 1, 1));
-        AuthService auth = new AuthService(users);
-        TaskListService listService = new TaskListService(lists, tasks, auth);
-        TaskService taskService = new TaskService(lists, tasks, auth, clock);
+        TestContext ctx = new TestContext();
 
-        auth.register("ali", "secret123");
-        auth.register("sara", "secret123");
-        auth.login("ali", "secret123");
-        TaskList aliList = listService.createList("شخصی علی");
-        Task aliTask = taskService.addTask(aliList.getId(), "کار علی", Priority.HIGH, "2027-01-10");
-        auth.logout();
+        ctx.auth.register("ali", "secret123");
+        ctx.auth.register("sara", "secret123");
+        ctx.auth.login("ali", "secret123");
+        TaskList aliList = ctx.listService.createList("شخصی علی");
+        Task aliTask = ctx.taskService.addTask(aliList.getId(), "کار علی", Priority.HIGH, "2027-01-10");
+        ctx.auth.logout();
 
-        auth.login("sara", "secret123");
-        checkThrowsMessage("Ownership: delete foreign list -> مورد یافت نشد", "مورد یافت نشد",
-                () -> listService.deleteList(aliList.getId()));
-        checkThrowsMessage("Ownership: view foreign list tasks -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.getTasksOfList(aliList.getId()));
-        checkThrowsMessage("Ownership: add task to foreign list -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.addTask(aliList.getId(), "هک", Priority.LOW, null));
-        checkThrowsMessage("Ownership: edit foreign task -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.editTask(aliTask.getId(), "تغییر", null, DueDateAction.KEEP, null));
-        checkThrowsMessage("Ownership: toggle foreign task -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.changeTaskStatus(aliTask.getId(), TaskStatus.DONE));
-        checkThrowsMessage("Ownership: delete foreign task -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.deleteTask(aliTask.getId()));
-        checkThrowsMessage("Ownership: missing ID -> مورد یافت نشد", "مورد یافت نشد",
-                () -> taskService.getTasksOfList(9999L));
+        ctx.auth.login("sara", "secret123");
+        checkThrowsMessage("Ownership: delete foreign list -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.listService.deleteList(aliList.getId()));
+        checkThrowsMessage("Ownership: view foreign list tasks -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.getTasksOfList(aliList.getId()));
+        checkThrowsMessage("Ownership: add task to foreign list -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.addTask(aliList.getId(), "هک", Priority.LOW, null));
+        checkThrowsMessage("Ownership: edit foreign task -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.editTask(aliTask.getId(), "تغییر", null, DueDateAction.KEEP, null));
+        checkThrowsMessage("Ownership: toggle foreign task -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.changeTaskStatus(aliTask.getId(), TaskStatus.DONE));
+        checkThrowsMessage("Ownership: delete foreign task -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.deleteTask(aliTask.getId()));
+        checkThrowsMessage("Ownership: missing ID -> مورد یافت نشد", NotFoundException.DEFAULT_MESSAGE,
+                () -> ctx.taskService.getTasksOfList(9999L));
         check("Ownership: ali's data untouched",
-                lists.containsKey(aliList.getId()) && tasks.containsKey(aliTask.getId()) && aliTask.getTitle().equals("کار علی"));
+                ctx.listRepo.findById(aliList.getId()).isPresent()
+                        && ctx.taskRepo.findById(aliTask.getId()).isPresent()
+                        && aliTask.getTitle().getValue().equals("کار علی"));
     }
 
     private static void check(String name, boolean condition) {

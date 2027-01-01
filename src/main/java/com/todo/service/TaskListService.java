@@ -1,77 +1,64 @@
 package com.todo.service;
 
-import com.todo.model.Task;
+import com.todo.exception.BusinessRuleException;
+import com.todo.exception.NotFoundException;
+import com.todo.model.ListName;
 import com.todo.model.TaskList;
+import com.todo.model.TaskStatus;
+import com.todo.repository.TaskListRepository;
+import com.todo.repository.TaskRepository;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 
 public class TaskListService {
-    public record TaskListSummary(long id, String name, int incompleteCount) {}
+    public record TaskListSummary(long id, ListName name, int incompleteCount) {}
 
-    private final Map<Long, TaskList> lists;
-    private final Map<Long, Task> tasks;
-    private final AuthService authService;
-    private long nextListId = 1;
+    private final TaskListRepository taskListRepository;
+    private final TaskRepository taskRepository;
+    private final SessionReader sessionReader;
 
-    public TaskListService(Map<Long, TaskList> lists, Map<Long, Task> tasks, AuthService authService) {
-        this.lists = lists;
-        this.tasks = tasks;
-        this.authService = authService;
+    public TaskListService(TaskListRepository taskListRepository,
+                           TaskRepository taskRepository,
+                           SessionReader sessionReader) {
+        this.taskListRepository = Objects.requireNonNull(taskListRepository, "taskListRepository");
+        this.taskRepository = Objects.requireNonNull(taskRepository, "taskRepository");
+        this.sessionReader = Objects.requireNonNull(sessionReader, "sessionReader");
     }
 
-    public TaskList createList(String name) {
-        long userId = authService.requireCurrentUserId();
-        if (name == null) {
-            throw new IllegalArgumentException("نام فهرست الزامی است.");
-        }
-        String trimmed = name.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 40) {
-            throw new IllegalArgumentException("نام فهرست باید بین ۱ تا ۴۰ نویسه باشد.");
+    public TaskList createList(String rawName) {
+        long userId = sessionReader.requireCurrentUserId();
+        ListName name = new ListName(rawName);
+        if (taskListRepository.existsByOwnerIdAndName(userId, name)) {
+            throw new BusinessRuleException("فهرستی با این نام قبلاً ایجاد شده است.");
         }
 
-        for (TaskList existing : lists.values()) {
-            if (existing.isOwnedBy(userId) && existing.getName().equals(trimmed)) {
-                throw new IllegalArgumentException("فهرستی با این نام قبلاً ایجاد شده است.");
-            }
-        }
-
-        TaskList list = new TaskList(nextListId++, userId, trimmed);
-        lists.put(list.getId(), list);
-        return list;
+        TaskList list = new TaskList(taskListRepository.nextId(), userId, name);
+        return taskListRepository.save(list);
     }
 
     public List<TaskListSummary> getUserLists() {
-        long userId = authService.requireCurrentUserId();
-        List<TaskListSummary> result = new ArrayList<>();
-        for (TaskList list : lists.values()) {
-            if (list.isOwnedBy(userId)) {
-                int incomplete = 0;
-                for (Task task : tasks.values()) {
-                    if (task.getListId() == list.getId() && task.isPending()) {
-                        incomplete++;
-                    }
-                }
-                result.add(new TaskListSummary(list.getId(), list.getName(), incomplete));
-            }
+        long userId = sessionReader.requireCurrentUserId();
+        List<TaskList> ownedLists = taskListRepository.findByOwnerId(userId);
+        List<TaskListSummary> summaries = new ArrayList<>(ownedLists.size());
+        for (TaskList list : ownedLists) {
+            int incomplete = taskRepository.countByListIdAndStatus(list.getId(), TaskStatus.PENDING);
+            summaries.add(new TaskListSummary(list.getId(), list.getName(), incomplete));
         }
-        return result;
+        return summaries;
     }
 
     public void deleteList(long listId) {
-        long userId = authService.requireCurrentUserId();
-        TaskList list = lists.get(listId);
-        if (list == null || !list.isOwnedBy(userId)) {
-            throw new IllegalArgumentException("مورد یافت نشد");
+        long userId = sessionReader.requireCurrentUserId();
+        TaskList list = taskListRepository.findById(listId)
+                .filter(l -> l.isOwnedBy(userId))
+                .orElseThrow(NotFoundException::new);
+
+        if (taskRepository.countByListId(list.getId()) > 0) {
+            throw new BusinessRuleException("فهرست خالی نیست و قابل حذف نمی‌باشد (حتی وجود کار انجام‌شده مانع حذف است).");
         }
 
-        for (Task task : tasks.values()) {
-            if (task.getListId() == listId) {
-                throw new IllegalStateException("فهرست خالی نیست و قابل حذف نمی‌باشد (حتی وجود کار انجام‌شده مانع حذف است).");
-            }
-        }
-
-        lists.remove(listId);
+        taskListRepository.deleteById(list.getId());
     }
 }

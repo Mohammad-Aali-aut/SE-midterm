@@ -1,26 +1,28 @@
 package com.todo.service;
 
+import com.todo.exception.BusinessRuleException;
+import com.todo.exception.NotFoundException;
+import com.todo.exception.ValidationException;
+import com.todo.model.DueDate;
+import com.todo.model.ListName;
 import com.todo.model.Priority;
 import com.todo.model.Task;
 import com.todo.model.TaskList;
 import com.todo.model.TaskStatus;
+import com.todo.model.TaskTitle;
+import com.todo.repository.TaskListRepository;
+import com.todo.repository.TaskRepository;
 
-import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class TaskService {
-    private static final DateTimeFormatter STRICT_DATE =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
-
-    public record OverdueTaskItem(Task task, String listName) {}
+    public record OverdueTaskItem(Task task, ListName listName) {}
 
     public enum DueDateAction {
         KEEP,
@@ -28,154 +30,132 @@ public class TaskService {
         SET
     }
 
-    private final Map<Long, TaskList> lists;
-    private final Map<Long, Task> tasks;
-    private final AuthService authService;
-    private final Clock clock;
-    private long nextTaskId = 1;
+    private final TaskListRepository taskListRepository;
+    private final TaskRepository taskRepository;
+    private final SessionReader sessionReader;
+    private final DateProvider dateProvider;
 
-    public TaskService(Map<Long, TaskList> lists, Map<Long, Task> tasks, AuthService authService) {
-        this(lists, tasks, authService, Clock.systemDefaultZone());
+    public TaskService(TaskListRepository taskListRepository,
+                       TaskRepository taskRepository,
+                       SessionReader sessionReader,
+                       DateProvider dateProvider) {
+        this.taskListRepository = Objects.requireNonNull(taskListRepository, "taskListRepository");
+        this.taskRepository = Objects.requireNonNull(taskRepository, "taskRepository");
+        this.sessionReader = Objects.requireNonNull(sessionReader, "sessionReader");
+        this.dateProvider = Objects.requireNonNull(dateProvider, "dateProvider");
     }
 
-    public TaskService(Map<Long, TaskList> lists, Map<Long, Task> tasks, AuthService authService, Clock clock) {
-        this.lists = lists;
-        this.tasks = tasks;
-        this.authService = authService;
-        this.clock = clock;
-    }
-
-    public Task addTask(long listId, String title, Priority priority, String dueDateText) {
-        long userId = authService.requireCurrentUserId();
+    public Task addTask(long listId, String rawTitle, Priority priority, String rawDueDate) {
+        long userId = sessionReader.requireCurrentUserId();
         requireOwnedList(listId, userId);
 
-        String validTitle = Task.validateTitle(title);
+        TaskTitle title = new TaskTitle(rawTitle);
         if (priority == null) {
-            throw new IllegalArgumentException("اولویت الزامی است.");
+            throw new ValidationException("اولویت الزامی است.");
         }
-        LocalDate dueDate = parseAndValidateFutureDate(dueDateText);
+        DueDate dueDate = parseOptionalFutureDueDate(rawDueDate);
 
-        Task task = new Task(nextTaskId++, listId, validTitle, priority, dueDate);
-        tasks.put(task.getId(), task);
-        return task;
+        Task task = new Task(taskRepository.nextId(), listId, title, priority, dueDate);
+        return taskRepository.save(task);
     }
 
     public List<Task> getTasksOfList(long listId) {
-        long userId = authService.requireCurrentUserId();
+        long userId = sessionReader.requireCurrentUserId();
         requireOwnedList(listId, userId);
-
-        List<Task> result = new ArrayList<>();
-        for (Task task : tasks.values()) {
-            if (task.getListId() == listId) {
-                result.add(task);
-            }
-        }
-        return result;
+        return taskRepository.findByListId(listId);
     }
 
     public Task getOwnedTask(long taskId) {
-        long userId = authService.requireCurrentUserId();
+        long userId = sessionReader.requireCurrentUserId();
         return requireOwnedTask(taskId, userId);
     }
 
-    public Task editTask(long taskId, String newTitle, Priority newPriority, DueDateAction dueDateAction, String newDueDateText) {
-        long userId = authService.requireCurrentUserId();
+    public Task editTask(long taskId,
+                         String rawTitle,
+                         Priority newPriority,
+                         DueDateAction dueDateAction,
+                         String rawDueDate) {
+        long userId = sessionReader.requireCurrentUserId();
         Task task = requireOwnedTask(taskId, userId);
 
         if (!task.isPending()) {
-            throw new IllegalStateException("فقط کارهای انجام‌نشده قابل ویرایش هستند.");
+            throw new BusinessRuleException("فقط کارهای انجام‌نشده قابل ویرایش هستند.");
         }
 
-        // validate all incoming values before mutating anything
-        String resolvedTitle = (newTitle == null) ? task.getTitle() : Task.validateTitle(newTitle);
+        LocalDate today = dateProvider.today();
+        TaskTitle resolvedTitle = (rawTitle == null) ? task.getTitle() : new TaskTitle(rawTitle);
         Priority resolvedPriority = (newPriority == null) ? task.getPriority() : newPriority;
-        LocalDate resolvedDueDate = switch (dueDateAction) {
-            case KEEP -> task.getDueDate();
+        DueDate resolvedDueDate = switch (dueDateAction) {
+            case KEEP -> task.getDueDate().orElse(null);
             case CLEAR -> null;
             case SET -> {
-                if (newDueDateText == null || newDueDateText.trim().isEmpty()) {
-                    throw new IllegalArgumentException("تاریخ مهلت نامعتبر است. قالب درست: YYYY-MM-DD");
-                }
-                yield parseAndValidateFutureDate(newDueDateText);
+                DueDate parsed = DueDate.parseStrict(rawDueDate);
+                yield DueDate.ofFutureOrToday(parsed.getDate(), today);
             }
         };
 
-        task.updateFields(resolvedTitle, resolvedPriority, resolvedDueDate);
-        return task;
+        task.edit(resolvedTitle, resolvedPriority, resolvedDueDate, today);
+        return taskRepository.save(task);
     }
 
     public Task changeTaskStatus(long taskId, TaskStatus newStatus) {
-        long userId = authService.requireCurrentUserId();
+        long userId = sessionReader.requireCurrentUserId();
         Task task = requireOwnedTask(taskId, userId);
         task.changeStatus(newStatus);
-        return task;
+        return taskRepository.save(task);
     }
 
     public void deleteTask(long taskId) {
-        long userId = authService.requireCurrentUserId();
-        requireOwnedTask(taskId, userId);
-        tasks.remove(taskId);
+        long userId = sessionReader.requireCurrentUserId();
+        Task task = requireOwnedTask(taskId, userId);
+        taskRepository.deleteById(task.getId());
     }
 
     public List<OverdueTaskItem> getOverdueTasks() {
-        long userId = authService.requireCurrentUserId();
-        LocalDate today = LocalDate.now(clock);
+        long userId = sessionReader.requireCurrentUserId();
+        LocalDate today = dateProvider.today();
 
-        Map<Long, String> ownedListNames = new HashMap<>();
-        for (TaskList list : lists.values()) {
-            if (list.isOwnedBy(userId)) {
-                ownedListNames.put(list.getId(), list.getName());
-            }
+        List<TaskList> ownedLists = taskListRepository.findByOwnerId(userId);
+        if (ownedLists.isEmpty()) {
+            return List.of();
         }
 
+        Map<Long, ListName> listNamesById = new HashMap<>();
+        for (TaskList list : ownedLists) {
+            listNamesById.put(list.getId(), list.getName());
+        }
+
+        List<Task> allOwnedTasks = taskRepository.findByListIds(listNamesById.keySet());
         List<OverdueTaskItem> overdue = new ArrayList<>();
-        for (Task task : tasks.values()) {
-            String listName = ownedListNames.get(task.getListId());
-            if (listName != null && task.isOverdue(today)) {
-                overdue.add(new OverdueTaskItem(task, listName));
+        for (Task task : allOwnedTasks) {
+            if (task.isOverdue(today)) {
+                overdue.add(new OverdueTaskItem(task, listNamesById.get(task.getListId())));
             }
         }
 
         overdue.sort(Comparator
-                .comparing((OverdueTaskItem item) -> item.task().getDueDate())
+                .comparing((OverdueTaskItem item) -> item.task().getDueDate().orElseThrow())
                 .thenComparingLong(item -> item.task().getId()));
         return overdue;
     }
 
     private TaskList requireOwnedList(long listId, long userId) {
-        TaskList list = lists.get(listId);
-        if (list == null || !list.isOwnedBy(userId)) {
-            throw new IllegalArgumentException("مورد یافت نشد");
-        }
-        return list;
+        return taskListRepository.findById(listId)
+                .filter(list -> list.isOwnedBy(userId))
+                .orElseThrow(NotFoundException::new);
     }
 
     private Task requireOwnedTask(long taskId, long userId) {
-        Task task = tasks.get(taskId);
-        if (task == null) {
-            throw new IllegalArgumentException("مورد یافت نشد");
-        }
-        TaskList list = lists.get(task.getListId());
-        if (list == null || !list.isOwnedBy(userId)) {
-            throw new IllegalArgumentException("مورد یافت نشد");
-        }
+        Task task = taskRepository.findById(taskId).orElseThrow(NotFoundException::new);
+        requireOwnedList(task.getListId(), userId);
         return task;
     }
 
-    private LocalDate parseAndValidateFutureDate(String rawDate) {
+    private DueDate parseOptionalFutureDueDate(String rawDate) {
         if (rawDate == null || rawDate.trim().isEmpty()) {
             return null;
         }
-        LocalDate parsed;
-        try {
-            parsed = LocalDate.parse(rawDate.trim(), STRICT_DATE);
-        } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("تاریخ مهلت نامعتبر است. یک تاریخ معتبر میلادی با قالب YYYY-MM-DD وارد کنید.");
-        }
-        LocalDate today = LocalDate.now(clock);
-        if (parsed.isBefore(today)) {
-            throw new IllegalArgumentException("مهلت باید از امروز (" + today + ") به بعد باشد.");
-        }
-        return parsed;
+        DueDate parsed = DueDate.parseStrict(rawDate);
+        return DueDate.ofFutureOrToday(parsed.getDate(), dateProvider.today());
     }
 }
