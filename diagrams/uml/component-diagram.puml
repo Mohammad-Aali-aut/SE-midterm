@@ -1,0 +1,80 @@
+@startuml component-diagram
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam componentStyle uml2
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  ArrowColor #334155
+}
+skinparam interface {
+  BackgroundColor #DCFCE7
+  BorderColor #15803D
+}
+
+title Final Architecture — UML Component Diagram
+
+component "Bootstrap / Config\n(Main, AppConfig)" as Config #F1F5F9
+
+package "Presentation Layer" #EFF6FF {
+  component "CLI Controllers\n(MainMenuCli, AuthCli,\nTaskListCli, TaskCli)" as CLI
+  interface "InputReader" as IIn
+  interface "OutputWriter" as IOut
+  component "ConsoleIO" as IO
+}
+
+package "Application Layer" #FEFCE8 {
+  component "Application Services\n(AuthService, TaskListService,\nTaskService)" as Services
+  interface "PasswordHasher" as IHash
+  interface "DateProvider" as IDate
+  interface "SessionReader" as ISessR
+  interface "SessionWriter" as ISessW
+  component "Service Helpers\n(Sha256PasswordHasher,\nInMemorySessionManager,\nSystemDateProvider)" as Support
+}
+
+package "Domain Layer" #F0FDF4 {
+  component "Domain Model\n(User, TaskList, Task,\nValue Objects, Exceptions)" as Domain
+}
+
+package "Data Access Layer" #FDF2F8 {
+  interface "UserRepository" as IUserRepo
+  interface "TaskListRepository" as IListRepo
+  interface "TaskRepository" as ITaskRepo
+  component "In-Memory Repositories\n(InMemoryUserRepository,\nInMemoryTaskListRepository,\nInMemoryTaskRepository)" as MemRepos
+}
+
+CLI ..> IIn
+CLI ..> IOut
+IO -up- IIn
+IO -up- IOut
+
+CLI --> Services : invokes use cases
+
+Services ..> IHash
+Services ..> IDate
+Services ..> ISessR
+Services ..> ISessW
+Support -up- IHash
+Support -up- IDate
+Support -up- ISessR
+Support -up- ISessW
+
+Services --> Domain : uses entities & rules
+
+Services ..> IUserRepo : depends on contract
+Services ..> IListRepo
+Services ..> ITaskRepo
+MemRepos -up- IUserRepo
+MemRepos -up- IListRepo
+MemRepos -up- ITaskRepo
+MemRepos --> Domain : persists
+
+Config ..> CLI : wires
+Config ..> Services : wires
+Config ..> MemRepos : creates
+
+@enduml
